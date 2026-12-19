@@ -103,8 +103,10 @@ UIEditBox::UIEditBox(unsigned long inId, GEFont* inFont, unsigned long inMaxChar
     // arithmetic is now (live window resize)
     this->ComputeTextRectangle();
     if (!this->mIsSingleLine) {
+        // DEVIATION: the bar as long as the text's rows, as Arrange gives it (was GetHeight(), a pixel short: the
+        // scroll bar now lays out from its own rectangle, so the down arrow would drop a row at the first resize)
         this->mScrollBar = new UIScrollBar(this->GetId(), this->mTextRectangle.GetTopRight(),
-                                     this->mTextRectangle.GetHeight(), 1, this->GetForm(), this->GetIndex(),
+                                     this->mTextRectangle.GetHeight() + 1.0f, 1, this->GetForm(), this->GetIndex(),
                                      this->GetBorderThickness());
         this->mScrollBar->SetRange(0, 0);
         this->mScrollBar->SetPageSize(this->mVisibleLineCount > 0 ? this->mVisibleLineCount - 1 : 0);

@@ -38,21 +38,49 @@
 // DEVIATION: at the form's scale (GetWidth; was the literal 20.0f)
 #define kScrollButtonSize UIScrollBar::GetWidth(this->mForm)
 
+// DEVIATION: not in the original, where the constructor and SetLocation each work the parts out, with sums that
+// disagree (below, at each). Lays out a bar's parts in its rectangle (its pixels, edges included): the slider's
+// track, which it returns, from the decrement arrow's end to the pixel before the increment arrow, as wide as the
+// arrows; and the increment arrow's top-left, inSize pixels from the bar's bottom (right) end. The original's
+// constructor made the track one pixel wider than the arrows and one pixel into the increment arrow, so its light
+// border was drawn a pixel outside a list box (the thin lines left on the Game Settings screen after changing tabs).
+// The slider makes its thumb the track's GetWidth (GetHeight) square, one less than its pixels: a pixel narrower than
+// the arrows, as the original's SetLocation already left it (the constructor's wider track made it as wide)
+static GERectangle EEScrollBarTrack(const GERectangle& inBar, bool inVertical, float inSize,
+                                    GE2DPoint& outIncrementLocation)
+{
+    if (inVertical) {
+        outIncrementLocation = GE2DPoint(inBar.GetLeft(), inBar.GetBottom() + 1.0f - inSize);
+        return GERectangle(GE2DPoint(inBar.GetLeft(), inBar.GetTop() + inSize), inSize,
+                           inBar.GetBottom() + 1.0f - inBar.GetTop() - 2.0f * inSize);
+    }
+    outIncrementLocation = GE2DPoint(inBar.GetRight() + 1.0f - inSize, inBar.GetTop());
+    return GERectangle(GE2DPoint(inBar.GetLeft() + inSize, inBar.GetTop()),
+                       inBar.GetRight() + 1.0f - inBar.GetLeft() - 2.0f * inSize, inSize);
+}
+
 // FUNCTION: LLE 0x1007ca21
 // Creates a vertical (style 1) or horizontal scroll bar: a slider between two arrow buttons
 // Fixed: the rectangle's size was `x + (style == 1) ? 19 : length - 1` (a precedence slip), which made it
-// 19 x (length - 1) for both styles; a horizontal bar is now (length - 1) x 19
+// 19 x (length - 1) for both styles; a horizontal bar is now as long as inLength and as tall as its arrows
 UIScrollBar::UIScrollBar(unsigned long inId, const GE2DPoint& inLocation, float inLength, unsigned long inStyle,
                          UIForm* inForm, unsigned long inIndex, unsigned long inBorderThickness)
     : UIControl(kControlTypeScrollBar, inId,
-                // DEVIATION: the bar's width at the form's scale (was 19.0f, twice)
-                GERectangle(inLocation, inStyle == 1 ? UIScrollBar::GetWidth(inForm) - 1.0f : inLength - 1.0f,
-                            inStyle == 1 ? inLength - 1.0f : UIScrollBar::GetWidth(inForm) - 1.0f),
+                // DEVIATION: the bar's width at the form's scale, and the bar is the pixels its arrows and slider
+                // cover: inLength by the arrows' width, which GERectangle(point, width, height) makes the last pixel
+                // (was 19.0f and inLength - 1.0f: a pixel short both ways, so that SetLocation, which lays the parts
+                // out from the bar's rectangle, put the increment arrow higher than this does)
+                GERectangle(inLocation, inStyle == 1 ? UIScrollBar::GetWidth(inForm) : inLength,
+                            inStyle == 1 ? inLength : UIScrollBar::GetWidth(inForm)),
                 inForm, inIndex, 0)
 {
-    GERectangle theSliderRectangle;
-    GE2DPoint theSliderLocation(inLocation);
-    GE2DPoint theIncrementLocation(inLocation);
+    GE2DPoint theIncrementLocation;
+    // DEVIATION: the track and the increment arrow from EEScrollBarTrack, as SetLocation lays them out (was the
+    // track 20.0f along from the bar's top-left to its last pixel at x + 20.0f, y + 20.0f + inLength - 40.0f for a
+    // vertical bar and x + 20.0f + inLength - 40.0f, y + 20.0f for a horizontal one: a pixel past the arrows' side
+    // and a pixel into the increment arrow; the increment arrow inLength - 20.0f along, where it still is)
+    GERectangle theSliderRectangle = EEScrollBarTrack(this->mRectangle, inStyle == 1, kScrollButtonSize,
+                                                      theIncrementLocation);
     GEBitmap* theDecrementNormal;
     GEBitmap* theDecrementPressed;
     GEBitmap* theIncrementNormal;
@@ -61,25 +89,16 @@ UIScrollBar::UIScrollBar(unsigned long inId, const GE2DPoint& inLocation, float 
     this->mDecrementPressed = false;
     this->mIncrementPressed = false;
     if (inStyle == 1) {
-        theSliderLocation.SetY(inLocation.GetY() + kScrollButtonSize);
-        theIncrementLocation.SetY(inLocation.GetY() + inLength - kScrollButtonSize);
         theIncrementNormal = this->mForm->GetManager()->GetSBBitmapDownNormal();
         theDecrementNormal = this->mForm->GetManager()->GetSBBitmapUpNormal();
         theIncrementPressed = this->mForm->GetManager()->GetSBBitmapDownPressed();
         theDecrementPressed = this->mForm->GetManager()->GetSBBitmapUpPressed();
     } else {
-        theSliderLocation.SetX(inLocation.GetX() + kScrollButtonSize);
-        theIncrementLocation.SetX(inLocation.GetX() + inLength - kScrollButtonSize);
         theIncrementNormal = this->mForm->GetManager()->GetSBBitmapRightNormal();
         theDecrementNormal = this->mForm->GetManager()->GetSBBitmapLeftNormal();
         theIncrementPressed = this->mForm->GetManager()->GetSBBitmapRightPressed();
         theDecrementPressed = this->mForm->GetManager()->GetSBBitmapLeftPressed();
     }
-    theSliderRectangle.SetTop(theSliderLocation.GetY());
-    theSliderRectangle.SetLeft(theSliderLocation.GetX());
-    // DEVIATION: between the two arrows at their scaled size (was inLength - 40.0f, twice)
-    theSliderRectangle.SetRight(theSliderLocation.GetX() + (inStyle == 1 ? kScrollButtonSize : inLength - 2.0f * kScrollButtonSize));
-    theSliderRectangle.SetBottom(theSliderLocation.GetY() + (inStyle == 1 ? inLength - 2.0f * kScrollButtonSize : kScrollButtonSize));
     this->mSlider = new UISlider(this->GetId(), theSliderRectangle, inStyle, inForm, this->GetIndex(), inBorderThickness);
     this->mDecrementButton = new UIScrollButton(this->GetId(), theDecrementNormal, theDecrementPressed, inLocation, inForm, this->mSlider,
                                           1, this->GetIndex());
@@ -195,24 +214,19 @@ long UIScrollBar::MouseMove(const GE2DPoint& inLocation)
 // Moves the scroll bar, laying out its arrow buttons and slider for its style
 void UIScrollBar::SetLocation(const GE2DPoint& inLocation)
 {
+    GE2DPoint theIncrementLocation;
     UIControl::SetLocation(inLocation);
+    // DEVIATION: the track and the increment arrow from EEScrollBarTrack, as the constructor lays them out (was the
+    // increment arrow at the bar's bottom - 20.0f (right - 20.0f) and the track's last pixel at x + 20.0f - 1.0f,
+    // bottom - 20.0f - 1.0f (right - 20.0f - 1.0f, y + 20.0f - 1.0f): the arrow ended a pixel before the bar's last
+    // pixel, a row (column) above where the constructor puts it, two after a plain move that kept the constructor's
+    // short rectangle, and the track ended before it)
+    GERectangle theSliderRectangle = EEScrollBarTrack(this->mRectangle, this->mSlider->GetSliderStyle() == 1,
+                                                      kScrollButtonSize, theIncrementLocation);
     // DEVIATION: the arrow buttons are given their size at the form's scale too, as the constructor makes them (was
     // SetLocation, three times: they kept the size they were made with) (live window resize)
-    if (this->mSlider->GetSliderStyle() == 1) {
-        this->mIncrementButton->SetRectangle(GERectangle(GE2DPoint(inLocation.GetX(),
-                                                             this->mRectangle.GetBottom() - kScrollButtonSize),
-                                                   kScrollButtonSize, kScrollButtonSize));
-        this->mSlider->SetRectangle(GERectangle(GE2DPoint(inLocation.GetX(), inLocation.GetY() + kScrollButtonSize),
-                                          GE2DPoint(inLocation.GetX() + kScrollButtonSize - 1.0f,
-                                                    this->mRectangle.GetBottom() - kScrollButtonSize - 1.0f)));
-    } else {
-        this->mIncrementButton->SetRectangle(GERectangle(GE2DPoint(this->mRectangle.GetRight() - kScrollButtonSize,
-                                                             inLocation.GetY()),
-                                                   kScrollButtonSize, kScrollButtonSize));
-        this->mSlider->SetRectangle(GERectangle(GE2DPoint(inLocation.GetX() + kScrollButtonSize, inLocation.GetY()),
-                                          GE2DPoint(this->mRectangle.GetRight() - kScrollButtonSize - 1.0f,
-                                                    inLocation.GetY() + kScrollButtonSize - 1.0f)));
-    }
+    this->mIncrementButton->SetRectangle(GERectangle(theIncrementLocation, kScrollButtonSize, kScrollButtonSize));
+    this->mSlider->SetRectangle(theSliderRectangle);
     this->mDecrementButton->SetRectangle(GERectangle(inLocation, kScrollButtonSize, kScrollButtonSize));
 }
 

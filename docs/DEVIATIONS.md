@@ -10155,6 +10155,28 @@ nothing else and are gone.
 - **Consequences:** none in play: the form draws its background again over a slightly larger area as controls go.
 - **Off switch:** none.
 
+## A scroll bar's track ends at its arrows
+
+- **Code:** `EEScrollBarTrack` (ours), the `UIScrollBar` constructor and `UIScrollBar::SetLocation`
+  (`src/Low-Level Engine/User Interface/UIScrollBar.cpp`).
+- **The original's behaviour:** the constructor makes a vertical bar's rectangle a pixel short of its arrows both ways
+  (a horizontal one's also turned by a precedence slip, fixed), and the slider's track a pixel wider than the arrows
+  and a pixel into the increment arrow: a list box's bar, placed against the list's right edge, drew the track's
+  light border a pixel outside the list. `SetLocation` lays the parts out again from the bar's rectangle with other
+  sums: the track as wide as the arrows, the increment arrow a pixel (after a plain move, two) above where the
+  constructor puts it.
+- **What we do:** the bar is the pixels its arrows cover, and both lay the parts out by one calculation: the track
+  from the decrement arrow to the pixel before the increment arrow, as wide as the arrows, inside the list. Nothing of
+  the bar reaches past the list for a tab change to leave on the screen (the margin of the entry above covered it).
+- **Consequences:** the slider's thumb is a pixel narrower than the arrows from the start, as the original's
+  `SetLocation` already left it. A bar made with its length in pixels (the classic list box, the scrolling text
+  label, the controls table) keeps its down (right) arrow where it is when laid out again. Two callers gave a length
+  a pixel short and lay the bar out again over the full strip, where the original's two errors cancelled: the
+  multi-line edit box (`UIEditBox`'s constructor) and Art of Conquest's list box (`CheckScrollBar`,
+  `src/Art of Conquest/include/lle/UIListBox.h`) now give the full length, so their down arrow stays put at a resize
+  or move.
+- **Off switch:** none.
+
 ## The settings name the graphics adapters and the renderer, and choose the adapter
 
 - **Code:** `DX7Rasterizer::ActivateRasterizer`

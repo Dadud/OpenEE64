@@ -648,8 +648,10 @@ template <class T> void UIListBox<T>::CheckScrollBar()
     } else if (this->GetNumLines() > this->mNumberLinesDisplayed) {
         if (this->mScrollBar == NULL) {
             // DEVIATION: the scroll bar's width at the form's scale (was kScrollBarWidth, here and below)
+            // DEVIATION: as long as the text's rows, as the relayout gives it (was mBottom - mTop, a pixel short: the
+            // scroll bar now lays out from its own rectangle, so the down arrow would drop a row at the first move)
             this->mScrollBar = new UIScrollBar(this->mId, GE2DPoint(this->mRectangle.GetRight() - UIScrollBar::GetWidth(this->mForm), this->mTextRectangle.mTop),
-                                         this->mTextRectangle.mBottom - this->mTextRectangle.mTop, 1, this->mForm, this->mIndex,
+                                         this->mTextRectangle.mBottom - this->mTextRectangle.mTop + 1.0f, 1, this->mForm, this->mIndex,
                                          this->mBorderThickness);
             this->mScrollBar->SetPageSize(this->mNumberLinesDisplayed > 1 ? this->mNumberLinesDisplayed - 1 : this->mNumberLinesDisplayed);
             this->mScrollBar->SetCurrentRangeValue(this->mCurrentSelection);
