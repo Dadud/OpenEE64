@@ -545,6 +545,14 @@ long EEUIEGSEAdvancedGraphicsSettingsChanged::ProcessEvent(UIForm* inForm, UIEnt
 // ApplySettings.
 static UIControl* sScaleTestControls[12];   // a name, a slider and its number, four times
 
+// Where the rows lie across the 1024x768 design: inside the gold frame (background 40, 150 to 879; its edge is drawn
+// at 168 to 175), left of the autosave rows (402 to 675) beside which they stand. Each name and slider 150 wide, its
+// number 4 beyond. Down the design they stay at 340, 401, 462 and 523 (rows of 39, 61 apart)
+static const float kScaleTestLeft = 184.0f;
+static const float kScaleTestSliderRight = 334.0f;
+static const float kScaleTestNumberLeft = 338.0f;
+static const float kScaleTestNumberRight = 394.0f;
+
 // The Max Zoom slider's positions: 0 to 10 are 0 to 100 percent, 11 to 18 are 150 to 500, 19 to 23 are 600 to 1000
 static const long kMaxZoomPositions = 23;
 
@@ -611,7 +619,9 @@ static void OpenScaleTest(UIForm* inForm)
             return;
         float theTop = 340.0f + (i / 3) * 61.0f;
         if (i % 3 == 1) {
-            UISlider* theSlider = new UISlider(0x7f00 + i, GetScaleTestRectangle(inForm, 60.0f, theTop + 20.0f, 280.0f, theTop + 39.0f),
+            UISlider* theSlider = new UISlider(0x7f00 + i,
+                                               GetScaleTestRectangle(inForm, kScaleTestLeft, theTop + 20.0f,
+                                                                     kScaleTestSliderRight, theTop + 39.0f),
                                                0, inForm, theIndex, 2);
             theSlider->SetBgOpacity(0.4f);
             theSlider->SetPageSize(1);
@@ -625,8 +635,11 @@ static void OpenScaleTest(UIForm* inForm)
             }
             sScaleTestControls[i] = theSlider;
         } else {
-            GERectangle theRectangle = i % 3 == 0 ? GetScaleTestRectangle(inForm, 60.0f, theTop, 280.0f, theTop + 19.0f)
-                                                  : GetScaleTestRectangle(inForm, 284.0f, theTop + 20.0f, 340.0f, theTop + 39.0f);
+            GERectangle theRectangle = i % 3 == 0
+                                           ? GetScaleTestRectangle(inForm, kScaleTestLeft, theTop,
+                                                                   kScaleTestSliderRight, theTop + 19.0f)
+                                           : GetScaleTestRectangle(inForm, kScaleTestNumberLeft, theTop + 20.0f,
+                                                                   kScaleTestNumberRight, theTop + 39.0f);
             UITextLabel* theLabel = new UITextLabel(UWideString(i == 0 ? "Menu UI Scale" : i == 3 ? "HUD UI Scale" : i == 6 ? "Cursor Scale" : i == 9 ? "Max Zoom" : ""),
                                                     theModel->GetGEText()->GetFont(), 0x7f00 + i, theRectangle, inForm, 0,
                                                     theIndex, 0);
